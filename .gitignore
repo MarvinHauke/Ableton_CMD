@@ -91,3 +91,8 @@ Backup/
 # MkDocs
 site/
 docs/_auto-generated/
+
+# Agents
+.claude/
+.gemini/
+.mcp.json

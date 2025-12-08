@@ -71,6 +71,7 @@ Log.txt
 .env.local
 .env.*.local
 .envrc.local
+.envrc
 
 # Project specific
 *.pyc
@@ -93,6 +94,7 @@ site/
 docs/_auto-generated/
 
 # Agents
+.serena/
 .claude/
 .gemini/
 .mcp.json

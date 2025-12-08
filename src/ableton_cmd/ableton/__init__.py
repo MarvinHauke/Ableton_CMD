@@ -1,0 +1,3 @@
+"""
+Ableton Live connection module
+"""

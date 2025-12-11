@@ -10,7 +10,7 @@ from pathlib import Path
 import structlog
 
 from prompt_toolkit import PromptSession
-from prompt_toolkit.completion import Completer, Completion, PathCompleter, merge_completers
+from prompt_toolkit.completion import Completer, Completion, PathCompleter
 from prompt_toolkit.patch_stdout import patch_stdout
 
 

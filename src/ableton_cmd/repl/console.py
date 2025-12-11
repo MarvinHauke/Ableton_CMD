@@ -164,6 +164,116 @@ class REPLConsole:
                 print(f"  - {method}")
             return
 
+        # AST commands - file-based
+        if command == "load-ast" or command == "load":
+            if not args:
+                print("✗ Usage: load-ast <path-to-als-file>")
+                return
+            als_path = " ".join(args)
+            try:
+                ast = await self.ableton_client.load_ast_from_file(als_path)
+                print(f"✓ AST loaded: {len(ast.children)} children")
+            except FileNotFoundError:
+                print(f"✗ File not found: {als_path}")
+            except Exception as e:
+                print(f"✗ Error loading AST: {e}")
+            return
+
+        if command == "query-tracks" or command == "tracks":
+            try:
+                tracks = await self.ableton_client.query_tracks()
+                print(f"Found {len(tracks)} tracks:")
+                for track in tracks[:20]:
+                    track_type = track.attributes.get('type', 'regular')
+                    print(f"  {track.attributes.get('index')}: {track.attributes.get('name')} ({track_type})")
+                if len(tracks) > 20:
+                    print(f"  ... and {len(tracks) - 20} more (use 'query-tracks-all' to see all)")
+            except ValueError as e:
+                print(f"✗ {e}")
+            except Exception as e:
+                print(f"✗ Error: {e}")
+            return
+
+        if command == "query-clips" or command == "clips":
+            try:
+                clips = await self.ableton_client.query_clips()
+                print(f"Found {len(clips)} clips:")
+                for clip in clips[:20]:
+                    name = clip.attributes.get('name', '[Empty]')
+                    clip_type = clip.attributes.get('clip_type', 'unknown')
+                    print(f"  {name} ({clip_type})")
+                if len(clips) > 20:
+                    print(f"  ... and {len(clips) - 20} more")
+            except ValueError as e:
+                print(f"✗ {e}")
+            except Exception as e:
+                print(f"✗ Error: {e}")
+            return
+
+        if command == "query-devices" or command == "devices":
+            try:
+                devices = await self.ableton_client.query_devices()
+                print(f"Found {len(devices)} devices:")
+                for device in devices[:20]:
+                    name = device.attributes.get('name', 'Unknown')
+                    device_type = device.attributes.get('device_type', 'unknown')
+                    print(f"  {name} ({device_type})")
+                if len(devices) > 20:
+                    print(f"  ... and {len(devices) - 20} more")
+            except ValueError as e:
+                print(f"✗ {e}")
+            except Exception as e:
+                print(f"✗ Error: {e}")
+            return
+
+        # AST commands - remote script (live queries)
+        if command == "live-tracks" or command == "lt":
+            try:
+                result = await self.ableton_client.send_request("ast.get_tracks")
+                tracks = result.get('tracks', [])
+                print(f"Live tracks ({len(tracks)}):")
+                for track in tracks:
+                    muted = " [M]" if track['is_muted'] else ""
+                    soloed = " [S]" if track['is_soloed'] else ""
+                    print(f"  {track['index']}: {track['name']}{muted}{soloed}")
+            except Exception as e:
+                print(f"✗ Error: {e}")
+            return
+
+        if command == "live-track" or command == "lti":
+            if not args:
+                print("✗ Usage: live-track <track-index>")
+                return
+            try:
+                track_index = int(args[0])
+                result = await self.ableton_client.send_request("ast.get_track", {"track_index": track_index})
+                print(f"Track {result['index']}: {result['name']}")
+                print(f"  Muted: {result['is_muted']}")
+                print(f"  Soloed: {result['is_soloed']}")
+                print(f"  Devices ({len(result['devices'])}):")
+                for i, device in enumerate(result['devices'], 1):
+                    print(f"    {i}. {device}")
+                print(f"  Clip slots: {result['clip_slots']}")
+            except ValueError:
+                print("✗ Invalid track index")
+            except Exception as e:
+                print(f"✗ Error: {e}")
+            return
+
+        if command == "live-clips" or command == "lc":
+            try:
+                result = await self.ableton_client.send_request("ast.get_clips")
+                clips = result.get('clips', [])
+                print(f"Live clips ({len(clips)}):")
+                for clip in clips[:30]:
+                    playing = " [▶]" if clip['is_playing'] else ""
+                    print(f"  [{clip['track_index']},{clip['scene_index']}] {clip['name']}{playing} ({clip['length']:.1f} bars)")
+                if len(clips) > 30:
+                    print(f"  ... and {len(clips) - 30} more")
+            except Exception as e:
+                print(f"✗ Error: {e}")
+            return
+
         # Unknown command
         print(f"✗ Unknown command: {command}")
         print("Type 'help' for available commands")
@@ -183,6 +293,15 @@ class REPLConsole:
         print("  status, stat      - Show transport status")
         print("  ping              - Test connection")
         print("  capabilities      - List all available methods")
+        print("\nAST - File-based (load .als files):")
+        print("  load-ast <path>   - Load AST from .als file")
+        print("  tracks            - Query all tracks from loaded AST")
+        print("  clips             - Query all clips from loaded AST")
+        print("  devices           - Query all devices from loaded AST")
+        print("\nAST - Live (query running Ableton):")
+        print("  live-tracks, lt   - Get all tracks from Live")
+        print("  live-track <idx>  - Get detailed track info")
+        print("  live-clips, lc    - Get all clips from Live")
         print("\nSystem:")
         print("  help              - Show this help")
         print("  clear             - Clear screen")

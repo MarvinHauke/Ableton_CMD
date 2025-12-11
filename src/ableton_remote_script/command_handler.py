@@ -38,6 +38,10 @@ class CommandHandler:
             "transport.get_tempo": self._transport_get_tempo,
             "transport.set_tempo": self._transport_set_tempo,
             "transport.get_state": self._transport_get_state,
+            # AST query methods
+            "ast.get_tracks": self._ast_get_tracks,
+            "ast.get_track": self._ast_get_track,
+            "ast.get_clips": self._ast_get_clips,
         }
 
     def execute(self, method: str, params: Dict[str, Any]) -> Any:
@@ -140,3 +144,58 @@ class CommandHandler:
             "loop": bool(self.song.loop),
             "metronome": bool(self.song.metronome),
         }
+
+    # AST query methods
+
+    def _ast_get_tracks(self, params: Dict[str, Any]) -> Dict[str, Any]:
+        """Get all track names and basic info"""
+        tracks = []
+        for i, track in enumerate(self.song.tracks):
+            tracks.append({
+                "index": i,
+                "name": str(track.name),
+                "color": track.color_index if hasattr(track, 'color_index') else None,
+                "is_muted": bool(track.mute),
+                "is_soloed": bool(track.solo),
+                "has_midi_input": bool(track.has_midi_input),
+                "has_audio_input": bool(track.has_audio_input),
+            })
+        return {"tracks": tracks}
+
+    def _ast_get_track(self, params: Dict[str, Any]) -> Dict[str, Any]:
+        """Get detailed info for specific track"""
+        track_index = params.get("track_index")
+        if track_index is None:
+            raise ValueError("Missing required parameter: track_index")
+
+        track_index = int(track_index)
+
+        if track_index < 0 or track_index >= len(self.song.tracks):
+            raise ValueError(f"Invalid track index: {track_index}")
+
+        track = self.song.tracks[track_index]
+        return {
+            "index": track_index,
+            "name": str(track.name),
+            "color": track.color_index if hasattr(track, 'color_index') else None,
+            "is_muted": bool(track.mute),
+            "is_soloed": bool(track.solo),
+            "devices": [str(d.name) for d in track.devices],
+            "clip_slots": len(track.clip_slots),
+        }
+
+    def _ast_get_clips(self, params: Dict[str, Any]) -> Dict[str, Any]:
+        """Get all clips in the session"""
+        clips = []
+        for track_idx, track in enumerate(self.song.tracks):
+            for scene_idx, clip_slot in enumerate(track.clip_slots):
+                if clip_slot.has_clip:
+                    clip = clip_slot.clip
+                    clips.append({
+                        "track_index": track_idx,
+                        "scene_index": scene_idx,
+                        "name": str(clip.name),
+                        "length": float(clip.length),
+                        "is_playing": bool(clip.is_playing),
+                    })
+        return {"clips": clips}

@@ -24,13 +24,14 @@ class AbletonClient:
     Connects to localhost:9002 and sends JSON-RPC 2.0 messages.
     """
 
-    def __init__(self, host: str = "localhost", port: int = 9002):
+    def __init__(self, host: str = "localhost", port: int = 9002, ast_client=None):
         """
         Initialize the Ableton client
 
         Args:
             host: Hostname (default: localhost)
             port: Port number (default: 9002)
+            ast_client: Optional AST client for querying project structure
         """
         self.host = host
         self.port = port
@@ -40,6 +41,7 @@ class AbletonClient:
         self.request_id_counter = 0
         self.pending_requests: Dict[int, asyncio.Future] = {}
         self._receive_task: Optional[asyncio.Task] = None
+        self.ast_client = ast_client
 
     async def connect(self):
         """Connect to Ableton Live Remote Script"""
@@ -281,3 +283,104 @@ class AbletonClient:
     async def get_transport_state(self) -> Dict[str, Any]:
         """Get transport state"""
         return await self.send_request("transport.get_state")
+
+    # AST Query Methods
+
+    async def load_ast_from_file(self, als_path: str):
+        """
+        Load AST from .als file
+
+        Args:
+            als_path: Path to the .als file
+
+        Returns:
+            ProjectNode root of the AST
+
+        Raises:
+            ValueError: If AST client not configured
+            FileNotFoundError: If file doesn't exist
+        """
+        if not self.ast_client:
+            raise ValueError("AST client not configured")
+
+        from pathlib import Path
+        return await self.ast_client.load_from_file(Path(als_path))
+
+    async def query_tracks(self):
+        """
+        Get all tracks from AST
+
+        Returns:
+            List of track nodes
+
+        Raises:
+            ValueError: If AST client not configured or no AST loaded
+        """
+        if not self.ast_client:
+            raise ValueError("AST client not configured")
+
+        return self.ast_client.get_all_tracks()
+
+    async def query_clips(self):
+        """
+        Get all clips from AST
+
+        Returns:
+            List of clip nodes
+
+        Raises:
+            ValueError: If AST client not configured or no AST loaded
+        """
+        if not self.ast_client:
+            raise ValueError("AST client not configured")
+
+        return self.ast_client.get_all_clips()
+
+    async def query_devices(self):
+        """
+        Get all devices from AST
+
+        Returns:
+            List of device nodes
+
+        Raises:
+            ValueError: If AST client not configured or no AST loaded
+        """
+        if not self.ast_client:
+            raise ValueError("AST client not configured")
+
+        return self.ast_client.get_all_devices()
+
+    async def query_scenes(self):
+        """
+        Get all scenes from AST
+
+        Returns:
+            List of scene nodes
+
+        Raises:
+            ValueError: If AST client not configured or no AST loaded
+        """
+        if not self.ast_client:
+            raise ValueError("AST client not configured")
+
+        return self.ast_client.get_all_scenes()
+
+    async def find_track_by_name(self, name: str):
+        """
+        Find track by name
+
+        Args:
+            name: Track name to search for
+
+        Returns:
+            List of matching track nodes
+
+        Raises:
+            ValueError: If AST client not configured or no AST loaded
+        """
+        if not self.ast_client:
+            raise ValueError("AST client not configured")
+
+        from ableton_ast.ast import NodeType
+        return self.ast_client.find_by_name(name, NodeType.TRACK)

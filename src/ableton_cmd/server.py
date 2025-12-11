@@ -13,6 +13,7 @@ import structlog
 
 from .ableton.client import AbletonClient
 from .plugin.server import PluginServer
+from .ast.client import ASTClient
 
 
 logger = structlog.get_logger()
@@ -47,7 +48,10 @@ class AbletonCmdServer:
         self.plugin_port = plugin_port
 
         # Initialize components
-        self.ableton_client = AbletonClient(host=ableton_host, port=ableton_port)
+        self.ast_client = ASTClient()
+        self.ableton_client = AbletonClient(
+            host=ableton_host, port=ableton_port, ast_client=self.ast_client
+        )
         self.plugin_server = PluginServer(
             host=plugin_host, port=plugin_port, request_handler=self._handle_plugin_request
         )

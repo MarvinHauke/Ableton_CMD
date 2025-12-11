@@ -13,14 +13,21 @@ Installation:
 
 Usage:
 - Focus Ableton Live
-- Press ':' (colon) to show the command palette
+- Press Shift+. to show the command palette
 - Type a command and press Enter
 
 Available commands:
 - play, stop, pause
 - tempo <bpm>  (e.g., "tempo 120")
 - status
-- help
+- ping
+
+Future LSP/Autocompletion Integration:
+The chooser is prepared for dynamic command suggestions from an external tool:
+1. Commands can be fetched from ableton-cmd server (system.get_capabilities)
+2. LSP-style completion can provide context-aware suggestions
+3. Command history and intelligent filtering can be added
+4. Implementation location: queryChangedCallback function (populate 'commands' table dynamically)
 ]]
 --
 
@@ -43,25 +50,14 @@ local client = nil
 local chooser = nil
 
 -- Command definitions for the chooser
+-- TODO: Future LSP/external tool integration
+-- Commands will be fetched dynamically from:
+-- 1. ableton-cmd server via system.get_capabilities
+-- 2. LSP server for intelligent completions
+-- 3. Command history and context-aware suggestions
 local commands = {
-	{ text = "Play", subText = "Start playback", method = "transport.play" },
-	{ text = "Stop", subText = "Stop playback", method = "transport.stop" },
-	{ text = "Toggle Play/Stop", subText = "Toggle playback", method = "transport.toggle_play" },
-	{ text = "Get Tempo", subText = "Show current tempo", method = "transport.get_tempo" },
-	{ text = "Get Status", subText = "Show transport status", method = "transport.get_state" },
-	{
-		text = "Set Tempo to 120",
-		subText = "Change tempo to 120 BPM",
-		method = "transport.set_tempo",
-		params = { tempo = 120 },
-	},
-	{
-		text = "Set Tempo to 140",
-		subText = "Change tempo to 140 BPM",
-		method = "transport.set_tempo",
-		params = { tempo = 140 },
-	},
-	{ text = "Ping", subText = "Test connection", method = "system.ping" },
+	-- Empty - suggestions removed
+	-- Will be populated dynamically from external tool
 }
 
 -- Connect to ableton-cmd server
@@ -242,7 +238,8 @@ function obj:showChooser()
 
 		chooser:queryChangedCallback(function(query)
 			if query and query ~= "" then
-				-- Add custom command option at the top
+				-- Show custom command option
+				-- TODO: In future, add LSP/external tool suggestions here
 				local choices = {
 					{
 						text = query,
@@ -251,7 +248,8 @@ function obj:showChooser()
 					},
 				}
 
-				-- Filter predefined commands
+				-- Filter predefined commands (currently empty)
+				-- This loop will be used when commands are fetched from external tool
 				for _, cmd in ipairs(commands) do
 					if
 						cmd.text:lower():find(query:lower(), 1, true)
@@ -263,6 +261,7 @@ function obj:showChooser()
 
 				chooser:choices(choices)
 			else
+				-- No query - show all available commands (currently none)
 				chooser:choices(commands)
 			end
 		end)
@@ -272,7 +271,8 @@ function obj:showChooser()
 		chooser:searchSubText(true)
 	end
 
-	chooser:choices(commands)
+	-- Start with empty choices - user must type to get custom command option
+	chooser:choices({})
 	chooser:show()
 end
 

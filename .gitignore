@@ -98,3 +98,6 @@ docs/_auto-generated/
 .claude/
 .gemini/
 .mcp.json
+
+# MkDocs
+site/

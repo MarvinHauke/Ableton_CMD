@@ -6,11 +6,83 @@ Provides a command-line interface for sending commands to Ableton Live.
 
 import asyncio
 from typing import Optional
-import aioconsole
+from pathlib import Path
 import structlog
+
+from prompt_toolkit import PromptSession
+from prompt_toolkit.completion import Completer, Completion, PathCompleter, merge_completers
+from prompt_toolkit.patch_stdout import patch_stdout
 
 
 logger = structlog.get_logger()
+
+
+class AbletonCompleter(Completer):
+    """Custom completer for Ableton REPL commands"""
+
+    def __init__(self):
+        self.commands = {
+            # Transport
+            'play': 'Start playback',
+            'p': 'Start playback (alias)',
+            'stop': 'Stop playback',
+            's': 'Stop playback (alias)',
+            'toggle': 'Toggle play/stop',
+            't': 'Toggle play/stop (alias)',
+            # Tempo
+            'tempo': 'Show/set tempo',
+            'bpm': 'Show/set tempo (alias)',
+            # Info
+            'status': 'Show transport status',
+            'stat': 'Show transport status (alias)',
+            'ping': 'Test connection',
+            'capabilities': 'List available methods',
+            'caps': 'List available methods (alias)',
+            # AST - File-based
+            'load-ast': 'Load AST from .als file',
+            'load': 'Load AST from .als file (alias)',
+            'tracks': 'Query tracks from loaded AST',
+            'clips': 'Query clips from loaded AST',
+            'devices': 'Query devices from loaded AST',
+            # AST - Live
+            'live-tracks': 'Get all tracks from Live',
+            'lt': 'Get all tracks from Live (alias)',
+            'live-track': 'Get detailed track info',
+            'lti': 'Get detailed track info (alias)',
+            'live-clips': 'Get all clips from Live',
+            'lc': 'Get all clips from Live (alias)',
+            # System
+            'help': 'Show help',
+            'clear': 'Clear screen',
+            'exit': 'Exit REPL',
+            'quit': 'Exit REPL',
+        }
+        self.path_completer = PathCompleter(
+            only_directories=False,
+            expanduser=True,
+            file_filter=lambda filename: filename.endswith('.als') or Path(filename).is_dir()
+        )
+
+    def get_completions(self, document, complete_event):
+        text = document.text_before_cursor
+        words = text.split()
+
+        # If we're at the start or completing the first word, suggest commands
+        if len(words) == 0 or (len(words) == 1 and not text.endswith(' ')):
+            word = words[0] if words else ''
+            for cmd, description in self.commands.items():
+                if cmd.startswith(word.lower()):
+                    yield Completion(
+                        cmd,
+                        start_position=-len(word),
+                        display_meta=description
+                    )
+
+        # If we're completing arguments for load-ast or load, use path completion
+        elif len(words) >= 1 and words[0].lower() in ('load-ast', 'load'):
+            # Use path completer for the rest
+            for completion in self.path_completer.get_completions(document, complete_event):
+                yield completion
 
 
 class REPLConsole:
@@ -29,6 +101,7 @@ class REPLConsole:
         """
         self.ableton_client = ableton_client
         self.running = False
+        self.session = PromptSession(completer=AbletonCompleter())
 
     async def start(self):
         """Start the REPL"""
@@ -38,29 +111,31 @@ class REPLConsole:
         print("ableton-cmd Interactive Console")
         print("=" * 60)
         print("Type 'help' for available commands, 'exit' to quit")
+        print("Press TAB for autocompletion")
         print()
 
-        while self.running:
-            try:
-                # Read command from user
-                line = await aioconsole.ainput("ableton> ")
-                line = line.strip()
+        with patch_stdout():
+            while self.running:
+                try:
+                    # Read command from user with autocompletion
+                    line = await self.session.prompt_async("ableton> ")
+                    line = line.strip()
 
-                if not line:
-                    continue
+                    if not line:
+                        continue
 
-                # Process command
-                await self._process_command(line)
+                    # Process command
+                    await self._process_command(line)
 
-            except EOFError:
-                # Ctrl+D pressed
-                break
-            except KeyboardInterrupt:
-                # Ctrl+C pressed
-                print("\nUse 'exit' to quit")
-            except Exception as e:
-                logger.error("REPL error", error=str(e))
-                print(f"✗ Error: {e}")
+                except EOFError:
+                    # Ctrl+D pressed
+                    break
+                except KeyboardInterrupt:
+                    # Ctrl+C pressed
+                    print("\nUse 'exit' to quit")
+                except Exception as e:
+                    logger.error("REPL error", error=str(e))
+                    print(f"✗ Error: {e}")
 
         print("\nREPL stopped")
 

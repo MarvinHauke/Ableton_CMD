@@ -41,7 +41,20 @@ def test_path_completion():
 
     print(f"  Typing 'load-ast /Users' suggests {len(completions)} paths")
     if completions:
-        print(f"  Path completion is working!")
+        print(f"  Sample paths:")
+        for comp in completions[:5]:
+            print(f"    - {comp.text}")
+    else:
+        print("  (No completions - this may be expected if /Users has no subdirs)")
+
+    # Test with home directory
+    doc2 = Document('load-ast ~/')
+    completions2 = list(completer.get_completions(doc2, None))
+    print(f"\n  Typing 'load-ast ~/' suggests {len(completions2)} paths")
+    if completions2:
+        print(f"  Sample paths from home:")
+        for comp in completions2[:5]:
+            print(f"    - {comp.text}")
 
     print("\n✓ Path completion works!")
 

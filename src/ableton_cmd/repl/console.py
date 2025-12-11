@@ -80,8 +80,18 @@ class AbletonCompleter(Completer):
 
         # If we're completing arguments for load-ast or load, use path completion
         elif len(words) >= 1 and words[0].lower() in ('load-ast', 'load'):
-            # Use path completer for the rest
-            for completion in self.path_completer.get_completions(document, complete_event):
+            # Extract the path portion after the command
+            # Find where the command ends
+            command = words[0]
+            command_end = text.find(command) + len(command)
+            path_text = text[command_end:].lstrip()
+
+            # Create a new document with just the path
+            from prompt_toolkit.document import Document
+            path_document = Document(path_text, len(path_text))
+
+            # Get completions from path completer
+            for completion in self.path_completer.get_completions(path_document, complete_event):
                 yield completion
 
 
